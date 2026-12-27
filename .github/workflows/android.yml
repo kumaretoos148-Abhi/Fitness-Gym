@@ -1,0 +1,29 @@
+name: Publish Fitness Gym 1.0
+on:
+  push:
+    branches: [main]
+    paths: ['parts/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the signed package
+        run: |
+          cat parts/*.bin > Fitness-Gym.apk
+          test "$(stat -c%s Fitness-Gym.apk)" = 89203415
+          sha256sum --check SHA256SUMS
+          unzip -tq Fitness-Gym.apk
+      - name: Publish and test the public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0 Fitness-Gym.apk SHA256SUMS --target "$GITHUB_SHA" --title "Fitness Gym 1.0 for Android" --notes "Android 8.0+ • 89.2 MB • 732 offline exercise demos. Download Fitness-Gym.apk from Assets, open the file on your Android phone and tap Install."
+          curl -fLsS --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0/Fitness-Gym.apk" -o downloaded.apk
+          cmp Fitness-Gym.apk downloaded.apk
